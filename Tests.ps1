@@ -25,6 +25,8 @@ foreach ($file in Get-ChildItem -LiteralPath $root -Filter '*.ps1') {
     Assert-Case "Parse $($file.Name)" $true
 }
 
+$previewVMs = @(& "$root\Host.ps1")
+Assert-Case 'Host defaults to two VM plans' ($previewVMs.Count -eq 2 -and $previewVMs[1].Name -eq 'Hall-PACK01')
 $plan = & "$root\Plan.ps1"
 Assert-Case 'Four accounts' ($plan.Accounts.Count -eq 4)
 Assert-Case 'Disabled staging' (@($plan.Accounts | Where-Object Enabled).Count -eq 0)
@@ -65,7 +67,7 @@ try {
             Model='Virtual Machine'; Manufacturer='Microsoft Corporation'
             DomainRole=1; PartOfDomain=$true; Domain='hall.test'
         }
-        $record = [pscustomobject]@{ Type='SRV'; NameTarget='dc01.hall.test.' }
+        $srvFixture = [pscustomobject]@{ Type='SRV'; NameTarget='dc01.hall.test.' }
         $dns = [pscustomobject]@{ ServerAddresses=@('10.77.40.10') }
         $fixture = @{ Marker='PackingHall-v1'; Trust=$true; Routed=$false }
         function Get-CimInstance($ClassName,$Filter) {
@@ -80,7 +82,7 @@ try {
         }
         function Get-DnsClientServerAddress($InterfaceIndex,$AddressFamily) { $dns }
         function Resolve-DnsName($Name,$Type,[switch]$DnsOnly) {
-            if ($Type -eq 'SRV') { return $record }
+            if ($Type -eq 'SRV') { return $srvFixture }
             [pscustomobject]@{ IPAddress='10.77.40.10' }
         }
         function Test-ComputerSecureChannel { $fixture.Trust }
@@ -100,9 +102,9 @@ try {
         $nic.DNSDomain = 'other.test'
         Assert-Refused 'Wrong suffix' $check 'option 015'
         $nic.DNSDomain = 'hall.test'
-        $record.NameTarget = 'other.hall.test.'
+        $srvFixture.NameTarget = 'other.hall.test.'
         Assert-Refused 'Wrong controller' $check 'SRV records'
-        $record.NameTarget = 'dc01.hall.test.'
+        $srvFixture.NameTarget = 'dc01.hall.test.'
         $fixture.Trust = $false
         Assert-Refused 'Failed trust' $check 'domain trust'
         $fixture.Trust = $true
