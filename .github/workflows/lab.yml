@@ -1,0 +1,33 @@
+name: Offline lab checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Windows PowerShell 5.1 - syntax, plan and simulated client
+        shell: powershell
+        run: .\Tests.ps1
+      - name: PowerShell 7 - syntax, plan and simulated client
+        shell: pwsh
+        run: .\Tests.ps1
+      - name: Publish the account preview and scope of testing
+        shell: pwsh
+        run: |
+          $plan = .\Plan.ps1
+          $report = @(
+            "## $($plan.Domain) - offline preview"
+            "No roles installed. DHCP, domain join and policy application require two isolated guests."
+            ""
+            "| Login | Group | Enabled |"
+            "| --- | --- | --- |"
+            foreach ($account in $plan.Accounts) {
+              "| $($account.Login) | $($account.Group) | $($account.Enabled) |"
+            }
+          )
+          $report | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
